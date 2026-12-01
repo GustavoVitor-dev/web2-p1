@@ -7,12 +7,14 @@ import * as yup from "yup";
 import { Not } from "typeorm";
 // Importar a biblioteca para criptografar a senha
 import bcrypt from "bcryptjs";
+// Importar o middleware de autenticação
+import {verifyToken} from "../middlewares/authMiddleware"
 //Criar aplicação express
 const router = express.Router();
 
 
 //Criar a Lista 
-router.get("/users", async(req: Request, res: Response)=>{
+router.get("/users",verifyToken, async(req: Request, res: Response)=>{
     try {
         //Obter o repositório da entidade User
         const userRepository = AppDataSource.getRepository(User);
@@ -40,7 +42,7 @@ router.get("/users", async(req: Request, res: Response)=>{
 });
 
 //Criar a visualização do item cadastrado em usuário
-router.get("/users/:id", async(req: Request<{ id: string }>, res: Response)=>{
+router.get("/users/:id",verifyToken, async(req: Request<{ id: string }>, res: Response)=>{
     try {
         
         const { id } = req.params;
@@ -67,7 +69,7 @@ router.get("/users/:id", async(req: Request<{ id: string }>, res: Response)=>{
 });
 
 //Criar rota POST 
-router.post("/users", async (req: Request, res: Response)=>{
+router.post("/users",verifyToken, async (req: Request, res: Response)=>{
 
     try {
         var data = req.body;
@@ -136,7 +138,7 @@ router.post("/users", async (req: Request, res: Response)=>{
     "password": "123456"
 }
 */
-router.put("/users-password/:id", async (req: Request, res: Response) => {
+router.put("/users-password/:id", verifyToken, async (req: Request, res: Response) => {
 
     try {
         // Obter o ID da situação a partir dos parâmetros da requisição
