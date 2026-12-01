@@ -17,6 +17,9 @@ export class User {
      @Column()
     password!: string;
 
+    @Column({unique: true})
+    recoverPassword!: string;
+
     @ManyToOne(() => Situation, (situation) => situation.users)
     @JoinColumn({name: "situation_id"})
     situation!: Situation
