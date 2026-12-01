@@ -73,6 +73,7 @@ router.post("/users", async (req: Request, res: Response)=>{
         const schema = yup.object().shape({
             name: yup.string().required("O nome é obrigatório").min(3, "O nome deve ter no mínimo 3 caracteres"),
             email: yup.string().email("O email deve ser válido").required("O email é obrigatório"),
+            password:  yup.string().required("A senha é obrigatória").min(6, "A senha deve ter no mínimo 6 caracteres"),
             situation : yup.number().required("A situação é obrigatória"),
         });
 

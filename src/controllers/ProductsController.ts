@@ -3,6 +3,9 @@ import express, {Request, Response} from "express";
 import { Product } from "../entity/Products";
 import { AppDataSource } from "../data-source";
 import { PaginationService } from "../services/PaginationServices";
+import * as yup from "yup";
+import { Not } from "typeorm";
+import slugify from "slugify";
 //Criar aplicação express
 const router = express.Router();
 
@@ -67,20 +70,92 @@ router.post("/products", async (req: Request, res: Response)=>{
 
     try {
         var data = req.body;
-        console.log(req.body);
 
+        //Validar os dados utilizando o yup
+        const schema = yup.object().shape({
+            name: yup
+                .string()
+                .required("O campo nome é obrigatório!")
+                .min(3, "O campo nome deve ter no mínimo 3 caracteres!")
+                .max(255, "O campo nome deve ter no máximo 255 caracteres!"),
+
+            slug: yup
+                .string()
+                .required("O campo slug é obrigatório!")
+                .min(3, "O campo slug deve ter no mínimo 3 caracteres!")
+                .max(255, "O campo slug deve ter no máximo 255 caracteres!"),
+
+            description: yup
+                .string()
+                .required("O campo descrição é obrigatório!")
+                .min(10, "O campo descrição deve ter pelo menos 10 caracteres!"),
+
+            price: yup
+                .number()
+                .typeError("O campo preço deve ser um número!")
+                .required("O campo preço é obrigatório!")
+                .positive("O campo preço deve ser um valor positivo!")
+                .test(
+                    "is-decimal",
+                    "O preço deve ter no máximo duas casas decimais!",
+                    (value) => /^\d+(\.\d{1,2})?$/.test(value?.toString() || "")
+                ),
+
+            productSituation: yup
+                .number()
+                .typeError("O campo situação do produto deve ser um número!")
+                .required("O campo situação do produto é obrigatório!"),
+
+            productCategory: yup
+                .number()
+                .typeError("O campo categoria do produto deve ser um número!")
+                .required("O campo categoria do produto é obrigatório!"),
+        });
+
+        //Verificar se os dados passaram pela validação
+        await schema.validate(data, { abortEarly: false });
+
+        //Gerar slug automaticamente com base no nome
+        data.slug = slugify(data.slug, { lower: true, strict: true });
+
+        //Criar uma instância do repositório de Product
         const productRepository = AppDataSource.getRepository(Product);
-        
+
+        //Recuperar o registro do banco de dados com o valor da coluna slug
+        const existingProduct = await productRepository.findOne({
+            where: { slug: data.slug }
+        });
+
+        //Verificar se já existe um produto com o mesmo slug
+        if (existingProduct) {
+            res.status(400).json({
+                message: "Já existe um produto cadastrado com esse slug!",
+            });
+            return;
+        }
+
+        // Criar um novo registro
         const newProduct = productRepository.create(data);
 
+        //Salvar registro no banco de dados
         await productRepository.save(newProduct);
 
+        //Retornar resposta de sucesso
         res.status(201).json({
             message: "Produto cadastrado com sucesso",
             product: newProduct,
         });
 
     } catch (error) {
+        if (error instanceof yup.ValidationError) {
+            //Retornar erros de validação
+            res.status(400).json({ 
+                message: error.errors
+            });
+            return;
+        }
+
+        //Retornar erro em caso de falha
         res.status(500).json({ 
             message: "Erro ao cadastrar produto" 
         });
@@ -94,7 +169,51 @@ router.put("/products/:id", async(req: Request<{ id: string }>, res: Response)=>
         const { id } = req.params;
 
         var data = req.body;
-        
+
+        //Validar os dados utilizando o yup
+        const schema = yup.object().shape({
+            name: yup
+                .string()
+                .required("O campo nome é obrigatório!")
+                .min(3, "O campo nome deve ter no mínimo 3 caracteres!")
+                .max(255, "O campo nome deve ter no máximo 255 caracteres!"),
+
+            slug: yup
+                .string()
+                .required("O campo slug é obrigatório!")
+                .min(3, "O campo slug deve ter no mínimo 3 caracteres!")
+                .max(255, "O campo slug deve ter no máximo 255 caracteres!"),
+
+            description: yup
+                .string()
+                .required("O campo descrição é obrigatório!")
+                .min(10, "O campo descrição deve ter pelo menos 10 caracteres!"),
+
+            price: yup
+                .number()
+                .typeError("O campo preço deve ser um número!")
+                .required("O campo preço é obrigatório!")
+                .positive("O campo preço deve ser um valor positivo!")
+                .test(
+                    "is-decimal",
+                    "O preço deve ter no máximo duas casas decimais!",
+                    (value) => /^\d+(\.\d{1,2})?$/.test(value?.toString() || "")
+                ),
+
+            productSituation: yup
+                .number()
+                .typeError("O campo situação do produto deve ser um número!")
+                .required("O campo situação do produto é obrigatório!"),
+
+            productCategory: yup
+                .number()
+                .typeError("O campo categoria do produto deve ser um número!")
+                .required("O campo categoria do produto é obrigatório!"),
+        });
+
+        //Verificar se os dados passaram pela validação
+        await schema.validate(data, {abortEarly: false});
+
         const productRepository = AppDataSource.getRepository(Product);
 
         const product = await productRepository.findOneBy({id: parseInt(id)});
@@ -104,6 +223,22 @@ router.put("/products/:id", async(req: Request<{ id: string }>, res: Response)=>
                 message: "Produto não encontrado"});
             return;
         }
+
+        //Verificar se já existe outro produto com o mesmo slug, mas que nao seja o registro atual
+        const existingProduct = await productRepository.findOne({
+            where: { 
+                slug: data.slug, 
+                id: Not(parseInt(id)) // Exclui o próprio registro de busca 
+            },
+        });
+
+        if (existingProduct) {
+            res.status(400).json({
+                message: "Ja existe um produto com esse slug"
+            });
+            return;
+        }
+
         //Atualiza os dados 
         productRepository.merge(product, data);
         //Salvar as alterações de dados
@@ -116,6 +251,14 @@ router.put("/products/:id", async(req: Request<{ id: string }>, res: Response)=>
         return;
     
     }catch (error) {
+        if (error instanceof yup.ValidationError) {
+            //Retornar erros de validação
+            res.status(400).json({ 
+                message: error.errors
+            });
+            return;
+        }
+
         res.status(500).json({ 
             message: "Erro ao atualizar produto" 
         });

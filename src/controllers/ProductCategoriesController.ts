@@ -3,6 +3,8 @@ import express, {Request, Response} from "express";
 import { ProductCategory } from "../entity/ProductCategories";
 import { AppDataSource } from "../data-source";
 import { PaginationService } from "../services/PaginationServices";
+import * as yup from 'yup';
+import { Not } from "typeorm";
 //Criar aplicação express
 const router = express.Router();
 
@@ -67,10 +69,31 @@ router.post("/product-categories", async (req: Request, res: Response)=>{
 
     try {
         var data = req.body;
-        console.log(req.body);
+
+        //Validar os dados utilizando o yup
+        const schema = yup.object().shape({
+            name: yup.string()
+                .required("O nome da categoria de produto é obrigatório")
+                .min(3, "O nome da categoria de produto deve ter no mínimo 3 caracteres")
+        });
+
+        //Verificar se os dados passaram pela validação
+        await schema.validate(data, { abortEarly: false });
 
         const productCategoryRepository = AppDataSource.getRepository(ProductCategory);
-        
+
+        //Recuperar o registro do banco de dados com o valor da coluna name
+        const existingProductCategory = await productCategoryRepository.findOne({
+            where: { name: data.name }
+        });
+
+        if(existingProductCategory){
+            res.status(400).json({
+                message: "Já existe uma categoria de produto com esse nome"
+            });
+            return;
+        }
+
         const newProductCategory = productCategoryRepository.create(data);
 
         await productCategoryRepository.save(newProductCategory);
@@ -81,6 +104,14 @@ router.post("/product-categories", async (req: Request, res: Response)=>{
         });
 
     } catch (error) {
+        if (error instanceof yup.ValidationError) {
+            //Retornar erros de validação
+            res.status(400).json({ 
+                message: error.errors 
+            });
+            return;
+        }
+
         res.status(500).json({ 
             message: "Erro ao cadastrar categoria de produto" 
         });
@@ -94,7 +125,17 @@ router.put("/product-categories/:id", async(req: Request<{ id: string }>, res: R
         const { id } = req.params;
 
         var data = req.body;
-        
+
+        //Validar os dados utilizando o yup
+        const schema = yup.object().shape({
+            name: yup.string()
+                .required("O nome da categoria de produto é obrigatório")
+                .min(3, "O nome da categoria de produto deve ter no mínimo 3 caracteres")
+        });
+
+        //Verificar se os dados passaram pela validação
+        await schema.validate(data, { abortEarly: false });
+
         const productCategoryRepository = AppDataSource.getRepository(ProductCategory);
 
         const productCategory = await productCategoryRepository.findOneBy({id: parseInt(id)});
@@ -104,6 +145,22 @@ router.put("/product-categories/:id", async(req: Request<{ id: string }>, res: R
                 message: "Categoria de produto não encontrada"});
             return;
         }
+
+        //Verificar se já existe outro registro com o mesmo nome, mas que nao seja o registro atual
+        const existingProductCategory = await productCategoryRepository.findOne({
+            where: { 
+                name: data.name,
+                id: Not(parseInt(id)) // Exclui o próprio registro da busca
+            }
+        });
+
+        if(existingProductCategory){
+            res.status(400).json({
+                message: "Já existe uma categoria de produto com esse nome"
+            });
+            return;
+        }
+
         //Atualiza os dados 
         productCategoryRepository.merge(productCategory, data);
         //Salvar as alterações de dados
@@ -116,6 +173,14 @@ router.put("/product-categories/:id", async(req: Request<{ id: string }>, res: R
         return;
     
     }catch (error) {
+        if (error instanceof yup.ValidationError) {
+            //Retornar erros de validação
+            res.status(400).json({ 
+                message: error.errors 
+            });
+            return;
+        }
+
         res.status(500).json({ 
             message: "Erro ao atualizar categoria de produto" 
         });

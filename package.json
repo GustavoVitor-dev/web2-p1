@@ -91,6 +91,7 @@
     "side-channel-list": "^1.0.1",
     "side-channel-map": "^1.0.1",
     "side-channel-weakmap": "^1.0.2",
+    "slugify": "^1.6.9",
     "statuses": "^2.0.2",
     "toidentifier": "^1.0.1",
     "ts-node": "^10.9.2",
