@@ -47,7 +47,7 @@ router.post("/", async (req:Request, res:Response)=>{
 
 
         res.status(200).json({
-            message: "Login Realizado com Sucesso",
+            message: "Login Realizado com Sucesso!",
             user: userData
         });
 
@@ -61,9 +61,6 @@ router.post("/", async (req:Request, res:Response)=>{
         return;
 
     }
-
-
-
 })
 
 // Criar a rota para recuperar a senha
@@ -101,7 +98,7 @@ router.post("/recover-password", async (req:Request, res:Response) =>{
         // Verificar se já existe um usuário com o mesmo e-mail
         if(!user){
             res.status(404).json({
-                message: "Usuário não encontrado",
+                message: "Usuário não encontrado!",
             });
             return;
         }
@@ -161,9 +158,7 @@ router.post("/recover-password", async (req:Request, res:Response) =>{
                 });
                 return;
             }
-        })
-
-
+        });
 
     }catch(error: any){
         // Retornar erro em caso de falha
@@ -177,10 +172,148 @@ router.post("/recover-password", async (req:Request, res:Response) =>{
 
         // Retornar erro em caso de falha
         res.status(500).json({
-            message: "Erro ao editar a senha do usuário!",
+            message: "Erro ao recuperar a senha do usuário!",
         });
     }
 
+});
+
+// Criar a rota para validar a chave recuperar a senha
+// Endereço para acessar a api através da aplicação externa com o verbo POST: http://localhost:8080/validate-recover-password
+// A aplicação externa deve indicar que está enviado os dados em formato de objeto: Content-Type: application/json
+// Dados em formato de objeto
+/*
+{
+    "recoverPassword": "chave-recuperar-senha",
+    "email": "baiao@baiao.com.br"
+}
+*/
+router.post("/validate-recover-password", async (req:Request, res:Response) =>{
+    try{
+        // Receber os dados enviados no corpo da requisição
+        var data = req.body;
+
+        // Validar os dados utilizando o yup
+        const schema = yup.object().shape({
+            recoverPassword: yup.string().required("A chave é obrigatória!"),
+            email: yup.string().email("E-mail inválido!").required("O campo e-mail é obrigatório!"),
+
+        });
+
+        // Verificar se os dados passaram pela validação
+        await schema.validate(data, { abortEarly: false });
+
+        // Criar uma instância do repositório de User
+        const userRepository = AppDataSource.getRepository(User);
+
+        // Recuperar o registro do banco de dados com o valor da coluna email
+        const user = await userRepository.findOneBy({ email: data.email, recoverPassword: data.recoverPassword});
+
+        // Verificar se já existe um usuário com o mesmo e-mail
+        if(!user){
+            res.status(404).json({
+                message: "A chave recuperar senha é inválida!",
+            });
+            return;
+        }
+
+        res.status(200).json({
+            message: "A chave recuperar senha é válida!",
+
+        });
+        return;
+
+
+     }catch(error: any){
+        // Retornar erro em caso de falha
+        if (error instanceof yup.ValidationError) {
+            // Retornar erros de validação
+            res.status(400).json({
+                message: error.errors
+            });
+            return;
+        }
+
+        // Retornar erro em caso de falha
+        res.status(500).json({
+           message: "A chave recuperar senha é inválida!",
+        });
+    }
+});
+
+
+// Criar a rota para atualizar a senha
+// Endereço para acessar a api através da aplicação externa com o verbo POST: http://localhost:8080/update-password
+// A aplicação externa deve indicar que está enviado os dados em formato de objeto: Content-Type: application/json
+// Dados em formato de objeto
+/*
+{
+    "recoverPassword": "chave-recuperar-senha",
+    "email": "baiao@baiao.com.br",
+    "password": "123456"
+}
+*/
+
+
+router.put("/update-password", async (req:Request, res:Response) =>{
+    try{
+         // Receber os dados enviados no corpo da requisição
+        var data = req.body;
+
+        // Validar os dados utilizando o yup
+        const schema = yup.object().shape({
+            recoverPassword: yup.string().required("A chave é obrigatória!"),
+            email: yup.string().email("E-mail inválido!").required("O campo e-mail é obrigatório!"),
+            password: yup.string().required("O campo senha é obrigatório!").min(6, "O campo senha deve ter no mínimo 6 caracteres!"),
+
+        });
+
+        // Verificar se os dados passaram pela validação
+        await schema.validate(data, { abortEarly: false });
+
+        // Criar uma instância do repositório de User
+        const userRepository = AppDataSource.getRepository(User);
+
+        // Recuperar o registro do banco de dados com o valor da coluna email
+        const user = await userRepository.findOneBy({ email: data.email, recoverPassword: data.recoverPassword});
+
+        // Verificar se já existe um usuário com o mesmo e-mail
+        if(!user){
+            res.status(404).json({
+                message: "A chave recuperar senha é inválida!",
+            });
+            return;
+        }
+        // Atribuir valor nulo para a coluna recoverPassword
+        data.recoverPassword = null;
+
+        // Atualizar os dados do usuário
+        userRepository.merge(user, data);
+
+         // Salvar as alterações no banco de dados
+        await userRepository.save(user);
+
+        res.status(200).json({
+            message: "Senha atualizada com sucesso!",
+
+        });
+        return;
+
+     }catch(error: any){
+        // Retornar erro em caso de falha
+        if (error instanceof yup.ValidationError) {
+            // Retornar erros de validação
+            res.status(400).json({
+                message: error.errors
+            });
+            return;
+        }
+
+        // Retornar erro em caso de falha
+        res.status(500).json({
+           message: "A chave recuperar senha é inválida",
+        });
+    }
 });
 //Exportar instruçoes da rota 
 export default router 
