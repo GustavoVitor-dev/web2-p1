@@ -25,8 +25,7 @@ router.get("/users",verifyToken, async(req: Request, res: Response)=>{
         //Definir o limite de registros por página 
         const limit = Number(req.query.limit) || 10;
 
-        const result = await PaginationService.paginate(
-            userRepository, page, limit, {id: "DESC"}, {situation: true});
+        const result = await PaginationService.paginate(userRepository, page, limit, { id: "DESC" } , ["situation"]);
 
         //Retornar a resposta com os dados e informações de paginação
 
@@ -49,7 +48,10 @@ router.get("/users/:id",verifyToken, async(req: Request<{ id: string }>, res: Re
         
         const userRepository = AppDataSource.getRepository(User);
 
-        const user = await userRepository.findOne({where: {id: parseInt(id)}, relations: {situation: true}});
+        const user = await userRepository.findOne({
+            relations:["situation"],
+            where: {id: parseInt(id)}
+        });
 
         if(!user){
             res.status(404).json({

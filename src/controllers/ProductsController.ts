@@ -22,8 +22,7 @@ router.get("/products", async(req: Request, res: Response)=>{
         //Definir o limite de registros por página 
         const limit = Number(req.query.limit) || 10;
 
-        const result = await PaginationService.paginate(
-            productRepository, page, limit, {id: "DESC"}, {productSituation: true, productCategory: true});
+        const result = await PaginationService.paginate(productRepository, page, limit, { id: "DESC" }, ["productSituation", "productCategory"]);
 
         //Retornar a resposta com os dados e informações de paginação
 
@@ -46,7 +45,10 @@ router.get("/products/:id", async(req: Request<{ id: string }>, res: Response)=>
         
         const productRepository = AppDataSource.getRepository(Product);
 
-        const product = await productRepository.findOne({where: {id: parseInt(id)}, relations: {productSituation: true, productCategory: true}});
+        const product = await productRepository.findOne({
+            relations: ["productSituation", "productCategory"],
+            where: { id: parseInt(id) }
+        });
 
         if(!product){
             res.status(404).json({

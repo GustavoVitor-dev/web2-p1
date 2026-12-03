@@ -1,4 +1,4 @@
-import { Repository, ObjectLiteral, FindOptionsOrder, FindOptionsRelations } from "typeorm";
+import { Repository, ObjectLiteral, FindOptionsOrder } from "typeorm";
 
 interface PaginationResult<T> {
     error: boolean;
@@ -6,6 +6,7 @@ interface PaginationResult<T> {
     currentPage: number;
     lastPage: number;
     totalRecords: number;
+    relations?: string[];
 }
 
 export class PaginationService<T> {
@@ -14,7 +15,7 @@ export class PaginationService<T> {
         page: number = 1,
         limit: number = 10,
         order: FindOptionsOrder<T> = {},
-        relations: FindOptionsRelations<T> = {}
+        relations?:string[],
     ): Promise<PaginationResult<T>> {
 
         const totalRecords = await repository.count();
