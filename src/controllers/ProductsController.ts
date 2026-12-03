@@ -106,12 +106,16 @@ router.post("/products", async (req: Request, res: Response)=>{
             productSituation: yup
                 .number()
                 .typeError("O campo situação do produto deve ser um número!")
-                .required("O campo situação do produto é obrigatório!"),
+                .required("O campo situação do produto é obrigatório!")
+                .integer("O campo situação deve ser um número inteiro!")
+                .positive("O campo situação deve ser um valor positivo!"),
 
             productCategory: yup
                 .number()
                 .typeError("O campo categoria do produto deve ser um número!")
-                .required("O campo categoria do produto é obrigatório!"),
+                .required("O campo categoria do produto é obrigatório!")
+                .integer("O campo categoria deve ser um número inteiro!")
+                .positive("O campo categoria deve ser um valor positivo!"),
         });
 
         //Verificar se os dados passaram pela validação
@@ -205,12 +209,16 @@ router.put("/products/:id", async(req: Request<{ id: string }>, res: Response)=>
             productSituation: yup
                 .number()
                 .typeError("O campo situação do produto deve ser um número!")
-                .required("O campo situação do produto é obrigatório!"),
+                .required("O campo situação do produto é obrigatório!")
+                .integer("O campo situação deve ser um número inteiro!")
+                .positive("O campo situação deve ser um valor positivo!"),
 
             productCategory: yup
                 .number()
                 .typeError("O campo categoria do produto deve ser um número!")
-                .required("O campo categoria do produto é obrigatório!"),
+                .required("O campo categoria do produto é obrigatório!")
+                .integer("O campo categoria deve ser um número inteiro!")
+                .positive("O campo categoria deve ser um valor positivo!"),
         });
 
         //Verificar se os dados passaram pela validação
@@ -225,6 +233,9 @@ router.put("/products/:id", async(req: Request<{ id: string }>, res: Response)=>
                 message: "Produto não encontrado"});
             return;
         }
+
+        // Gerar slug automaticamente com base no nome
+        data.slug = slugify(data.slug, { lower: true, strict: true });
 
         //Verificar se já existe outro produto com o mesmo slug, mas que nao seja o registro atual
         const existingProduct = await productRepository.findOne({

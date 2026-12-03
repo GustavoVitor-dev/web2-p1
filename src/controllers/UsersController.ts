@@ -240,6 +240,14 @@ router.put("/users/:id", async(req: Request<{ id: string }>, res: Response)=>{
                 id: Not(parseInt(id)) // Exclui o próprio registro de busca 
             },
         });
+
+        if (existingUser) {
+            res.status(400).json({
+                message: "Já existe um usuário cadastrado com esse nome!",
+            });
+            return;
+        }
+
         //Atualiza os dados 
         userRepository.merge(user, data);
         //Salvar as alterações de dados
